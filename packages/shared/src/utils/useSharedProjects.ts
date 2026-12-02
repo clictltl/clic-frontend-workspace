@@ -181,7 +181,9 @@ export function createSharedProjects(config: UseProjectsConfig) {
         id: currentProjectId.value,
         name: name ?? currentProjectName.value,
         data: config.getProjectData(),
-        active_form_references: config.getActiveFormReferences ? config.getActiveFormReferences() : []
+        // Só apps com formulários mandam a lista. Com [], o core apagaria todos os formulários do projeto
+        // (e as respostas); sem a chave (undefined some no JSON.stringify), ele pula essa limpeza.
+        active_form_references: config.getActiveFormReferences?.()
       };
 
       // 3. Salva o projeto
