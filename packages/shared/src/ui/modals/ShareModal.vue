@@ -31,6 +31,7 @@
           <Copy :size="18" />
         </button>
       </div>
+      <LinkExpiryNote v-if="isActive" :expires-at="expiresAt" />
     </template>
 
     <!-- Botão que muda o estado do link: sempre à esquerda, nos dois estados (não "foge" depois do clique) -->
@@ -71,6 +72,7 @@ import { ref, onMounted, computed, useId } from 'vue';
 import { Link, Unlink, AlertTriangle, Copy } from '@lucide/vue';
 import BaseModal from './BaseModal.vue';
 import ConfirmModal from './ConfirmModal.vue';
+import LinkExpiryNote from '../LinkExpiryNote.vue';
 import { copyText } from '../../utils/clipboard';
 import { useToast } from '../useToast';
 import { useI18n } from 'vue-i18n';
@@ -93,6 +95,8 @@ const error = props.projectsStore.error;
 const shareUrl = ref<string | null>(null);
 const isActive = ref(false);
 const exists = ref(false);
+// Prazo do link (só alunos; null para professores). Infraestrutura: fica aqui, nunca no JSON do projeto.
+const expiresAt = ref<string | null>(null);
 const loading = ref(true);
 const loadingKey = ref('modals.share.checking');
 const inputRef = ref<HTMLInputElement | null>(null);
@@ -115,6 +119,7 @@ onMounted(async () => {
     if (status && status.exists) {
       shareUrl.value = status.share_url;
       isActive.value = status.is_active;
+      expiresAt.value = status.expires_at ?? null;
     } else {
       isActive.value = false;
     }
@@ -142,6 +147,8 @@ async function executeShare(successMsg: string) {
     const res = await props.projectsStore.shareProject();
     if (res && res.share_url) {
       shareUrl.value = res.share_url;
+      // O prazo recomeça a cada compartilhamento: vale o da resposta
+      expiresAt.value = res.expires_at ?? null;
       isActive.value = true;
       exists.value = true;
       toast.success(successMsg);
@@ -159,6 +166,7 @@ async function handleUnshare() {
     const success = await props.projectsStore.unshareProject();
     if (success) {
       isActive.value = false;
+      expiresAt.value = null;
       toast.success(t('modals.share.success_disabled'));
     }
   } finally {

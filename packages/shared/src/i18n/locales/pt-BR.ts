@@ -97,6 +97,9 @@ export default {
       success: 'Projeto excluído com sucesso.',
       error: 'Erro ao excluir o projeto.'
     },
+    link_expiry: {
+      expires_at: 'O link expira em {date}'
+    },
     invalid_link: {
       title: 'Link inválido ou expirado',
       description: 'Não foi possível carregar o {itemName} compartilhado. <br> O link pode estar incorreto, ter sido revogado pelo proprietário ou o {itemName} foi excluído.',

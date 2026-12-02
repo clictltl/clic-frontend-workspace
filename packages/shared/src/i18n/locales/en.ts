@@ -97,6 +97,9 @@ export default {
       success: 'Project deleted successfully.',
       error: 'Error deleting project.'
     },
+    link_expiry: {
+      expires_at: 'This link expires on {date}'
+    },
     invalid_link: {
       title: 'Invalid or expired link',
       description: 'Could not load the shared {itemName}. <br> The link might be incorrect, revoked by the owner, or the {itemName} was deleted.',

@@ -408,6 +408,7 @@ export function createSharedProjects(config: UseProjectsConfig) {
         share_url: data.share_url ?? `${window.CLIC_CORE?.app_url ?? "/"}?share=${data.token}`,
         existing: data.existing,
         reactivated: data.reactivated,
+        expires_at: data.expires_at ?? null,
         is_active: true
       };
 
@@ -561,6 +562,7 @@ export function createSharedProjects(config: UseProjectsConfig) {
         publish_url: data.publish_url,
         published_at: data.published_at,
         existing: data.existing,
+        expires_at: data.expires_at ?? null,
         is_active: true
       };
 

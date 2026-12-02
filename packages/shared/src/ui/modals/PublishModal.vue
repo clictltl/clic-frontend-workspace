@@ -34,6 +34,8 @@
           <Copy :size="18" />
         </button>
       </div>
+      <!-- Prazo do link (só alunos). result vem do status ou da resposta do POST, que reinicia o prazo. -->
+      <LinkExpiryNote v-if="isActive" :expires-at="result?.expires_at" />
       <p class="modal-hint">
         {{ isActive ? $t('modals.publish.hint_update') : $t('modals.publish.hint_restore') }}
       </p>
@@ -87,6 +89,7 @@ import { ref, onMounted, computed, useId } from 'vue';
 import { Rocket, Moon, PowerOff, AlertTriangle, Copy } from '@lucide/vue';
 import BaseModal from './BaseModal.vue';
 import ConfirmModal from './ConfirmModal.vue';
+import LinkExpiryNote from '../LinkExpiryNote.vue';
 import { copyText } from '../../utils/clipboard';
 import { useToast } from '../../ui/useToast';
 import { useI18n } from 'vue-i18n';

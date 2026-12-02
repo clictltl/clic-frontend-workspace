@@ -29,6 +29,7 @@ export { useSharedAssetStore } from './utils/useSharedAssetStore';
 export { createSharedProjects } from './utils/useSharedProjects';
 export * from './utils/id';
 export { getAppVersionInfo } from './utils/appVersion';
+export { formatSiteDate } from './utils/siteDate';
 export type { AppVersionInfo } from './utils/appVersion';
 
 // ui
@@ -38,6 +39,7 @@ export { default as LanguageSwitcher } from './ui/LanguageSwitcher.vue'
 export { default as FileMenu } from './ui/FileMenu.vue';
 export { useToast } from './ui/useToast';
 export { default as ToastContainer } from './ui/ToastContainer.vue';
+export { default as LinkExpiryNote } from './ui/LinkExpiryNote.vue';
 
 // ui/modals
 export { default as SaveAsModal } from './ui/modals/SaveAsModal.vue';

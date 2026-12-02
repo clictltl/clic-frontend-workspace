@@ -5,7 +5,7 @@ import type { Category, CategoryFormConfig } from '@/shared/types';
 import { useProjectStore, CATEGORY_COLORS } from '@/shared/stores/projectStore';
 import { useProjects } from '@/editor/utils/useProjects';
 import { Palette, Hash, Copy, ExternalLink, Settings2, Link, Unlink, Loader2 } from '@lucide/vue'; // Loader2 adicionado
-import { copyText } from '@clic/shared';
+import { copyText, LinkExpiryNote } from '@clic/shared';
 
 const props = defineProps<{ category?: Category; }>();
 const emit = defineEmits(['close']);
@@ -38,6 +38,7 @@ const formTargetCategories = ref<string[]>(props.category?.formConfig?.targetCat
 const formIsActive = ref(false);
 const formExists = ref(false);
 const formUrl = ref('');
+const formExpiresAt = ref<string | null>(null); // Prazo do link (só alunos; null para professores)
 const isLoadingStatus = ref(false);
 const isTogglingLink = ref(false);
 
@@ -56,6 +57,7 @@ onMounted(async () => {
         formExists.value = true;
         formIsActive.value = status.is_active;
         formUrl.value = status.form_url;
+        formExpiresAt.value = status.expires_at ?? null;
         formEnabled.value = true;
       }
     } finally {
@@ -130,6 +132,8 @@ const handleToggleLink = async (activate: boolean) => {
     if (res?.success) {
       formIsActive.value = activate;
       formUrl.value = res.form_url;
+      // Ao ativar, o prazo recomeça e vale o da resposta. Ao desativar, o back-end devolve o prazo antigo, que não vale mais.
+      formExpiresAt.value = activate ? (res.expires_at ?? null) : null;
       // Se ativou com sucesso uma vez, o form agora existe no banco e não pode mais ser desabilitado
       if (activate) {
         formExists.value = true;
@@ -298,6 +302,7 @@ const handleDelete = () => {
                   <button @click="copyLink" :title="t('graphBuilder.categoryModal.link_copy')" class="btn-subtle"><Copy class="icon-xs" /></button>
                   <a :href="formUrl" target="_blank" class="btn-subtle" :title="t('graphBuilder.categoryModal.link_open_form')"><ExternalLink class="icon-xs" /></a>
                 </div>
+                <LinkExpiryNote :expires-at="formExpiresAt" class="form-expiry" />
                 <button class="btn-deactivate" @click="handleToggleLink(false)" :disabled="isTogglingLink">
                   <Unlink class="icon-xs" /> {{ t('graphBuilder.categoryModal.link_deactivate') }}
                 </button>
@@ -454,6 +459,7 @@ button { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; f
 .btn-subtle { display: flex; align-items: center; background: white; border: 1px solid #cbd5e1; padding: 6px; border-radius: 4px; color: #64748b; }
 .btn-subtle:hover { background: #f1f5f9; color: #1e293b; }
 
+.active-link-box .form-expiry { margin: -4px 0 12px; font-size: 0.75rem; }
 .btn-deactivate { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: #fee2e2; color: #ef4444; font-size: 0.8rem; }
 .btn-deactivate:hover:not(:disabled) { background: #fecaca; }
 
