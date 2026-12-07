@@ -15,6 +15,11 @@ export const ENABLE_LANGUAGE_SWITCHER = true; // TODO: Mudar para true quando a 
 // Emoji Coder exige que os idiomas do Google Blockly sejam mapeados manualmente.
 // Ao adicionar um novo idioma aqui, é OBRIGATÓRIO adicionar o import estático dele no dicionário 'blocklyLocalesMap' no seguinte arquivo:
 // -> apps/emoji-coder/src/editor/components/BlockEditor.vue
+//
+// ATENÇÃO - DEPENDÊNCIA EXTERNA (EMOJI-MART):
+// O seletor de emoji do Novelo recebe a tradução local. Ao adicionar um idioma, inclua a tradução
+// dele (de '@emoji-mart/data/i18n/') no 'EMOJI_I18N' do arquivo abaixo; sem ela, o seletor fica em inglês:
+// -> apps/chatbot/src/editor/utils/useEmojiPicker.ts
 // ==============================================================================
 const localesConfig = {
   'pt-BR': { label: 'Português (Brasil)', prefix: 'pt', messages: ptBR },

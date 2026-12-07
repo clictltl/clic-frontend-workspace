@@ -1,5 +1,8 @@
 import { reactive } from 'vue';
 import imageCompression from 'browser-image-compression';
+// Biblioteca que o worker da compressão carrega (importScripts), servida pelo próprio app.
+// Sem o libURL, o padrão da biblioteca é baixá-la do cdn.jsdelivr.net (terceiro).
+import imageCompressionLibUrl from 'browser-image-compression/dist/browser-image-compression.js?url';
 import { fileTypeFromBlob } from 'file-type';
 import type { ClicAsset } from '../types/asset';
 import { i18n } from '../i18n';
@@ -121,6 +124,8 @@ export function useSharedAssetStore(config: UseAssetStoreOptions) {
             maxSizeMB: maxSizeMB,
             maxWidthOrHeight: 1920,
             useWebWorker: true,
+            // Absoluta: o worker nasce de um blob: e não resolve caminhos como '/assets/...'
+            libURL: new URL(imageCompressionLibUrl, location.href).href,
             fileType: 'image/webp',
             initialQuality: 0.8
           });
