@@ -1,6 +1,30 @@
-// Página dos guias: sumário recolhível em telas pequenas e marcação da seção que está na tela.
-// Embutido em cada página pelo appDocs.ts. Sem ele, a página e o sumário continuam funcionando.
+// Página dos guias: botões do cabeçalho, sumário recolhível em telas pequenas e marcação da seção que
+// está na tela. Embutido em cada página pelo appDocs.ts. Sem ele, a página e o sumário continuam funcionando.
 (function () {
+  // Aberto pelo botão "Guia" do app (aba 'clic-guide', ver AppHeader.vue): "Abrir o app" vira "Voltar ao app",
+  // que fecha esta aba e devolve o editor como estava. Nunca abre um segundo editor.
+  var back = document.querySelector('[data-back-to-app]');
+  var appTab = function () {
+    try {
+      return window.name === 'clic-guide' && window.opener && !window.opener.closed ? window.opener : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  if (back && appTab()) {
+    var label = back.getAttribute('data-back-to-app');
+    back.querySelector('.label').textContent = label;
+    back.title = label;
+    back.classList.add('is-back');
+    back.addEventListener('click', function (e) {
+      var opener = appTab();
+      if (!opener) return; // o editor foi fechado: segue o link e abre o app
+      e.preventDefault();
+      opener.focus();
+      window.close();
+    });
+  }
+
   // Imprimir ou salvar PDF: a janela de impressão do navegador
   document.querySelectorAll('[data-print]').forEach(function (button) {
     button.addEventListener('click', function () { window.print(); });

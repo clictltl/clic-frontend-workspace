@@ -30,6 +30,8 @@ export { createSharedProjects } from './utils/useSharedProjects';
 export * from './utils/id';
 export { getAppVersionInfo } from './utils/appVersion';
 export { formatSiteDate } from './utils/siteDate';
+export { appGuideUrl } from './utils/appGuide';
+export type { AppGuide } from './utils/appGuide';
 export type { AppVersionInfo } from './utils/appVersion';
 
 // ui

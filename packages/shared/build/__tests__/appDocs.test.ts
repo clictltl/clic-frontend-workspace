@@ -126,6 +126,8 @@ describe('renderDocPage', () => {
     expect(html).toContain('<a href="../../../../">CLIC</a>');
     expect(html).not.toMatch(/(href|src)="\//);
     expect(html).toContain('Abrir o Teste');
+    // Aberto pelo botão "Guia" do app, o page.js troca para este texto
+    expect(html).toContain('data-back-to-app="Voltar ao Teste"');
     expect(html).toContain('Imprimir ou salvar PDF');
     expect(html).toContain('Teste 1.2.3 · Atualizado em 15/12/2026');
     expect(page('# Hi', { locale: 'en', locales: ['en'] })).toContain('Open Teste');

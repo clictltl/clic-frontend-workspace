@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, provide } from 'vue';
+import { ref, computed, onMounted, onUnmounted, provide } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { AppHeader, AuthMenu, FileMenu, InvalidShareLinkModal, ToastContainer, useEditorBootstrap } from '@clic/shared';
+import { AppHeader, AuthMenu, FileMenu, InvalidShareLinkModal, ToastContainer, appGuideUrl, useEditorBootstrap } from '@clic/shared';
 import { Turtle, BookOpen, Play, Compass, LayoutGrid, Rocket } from '@lucide/vue';
 import appLogo from '@/assets/logo_caramelo.svg';
 import { useProjectStore } from '@/shared/stores/projectStore';
@@ -10,7 +10,9 @@ import { assetStore } from '@/shared/stores/assetStore';
 
 import BlockWorkspace from './components/BlockWorkspace.vue';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+// Botão "Guia" do cabeçalho: guia completo, no idioma do app (some no build offline)
+const guideUrl = computed(() => appGuideUrl(locale.value));
 const store = useProjectStore();
 const projects = useProjects();
 
@@ -113,6 +115,7 @@ onUnmounted(() => {
     <AppHeader 
       title="Caramelo" 
       :app-logo="appLogo"
+      :guide-url="guideUrl"
       :show-home="store.isConfigured"
       @home-click="handleHomeClick"
     >

@@ -40,6 +40,7 @@ export default {
   // Guide pages (docs/), generated at build time by packages/shared/build/appDocs.ts
   docs: {
     open_app: 'Open {app}',
+    back_to_app: 'Back to {app}',
     toc: 'Contents',
     updated: 'Updated on {date}',
     section_link: 'Link to this section',

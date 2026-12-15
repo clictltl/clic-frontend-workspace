@@ -54,8 +54,11 @@
         <div ref="fileMenuMobile" class="drawer-slot show-mobile" style="--mobile-order: 3"></div>
         <span class="toolbar-sep show-mobile" style="--mobile-order: 4" aria-hidden="true"></span>
 
-        <!-- 2. Ajuda: Guia e Instalar com texto; abaixo de 1200px, só o ícone (com dica) -->
-        <a v-if="guideUrl" :href="guideUrl" target="_blank" class="guide-btn drawer-item" style="--mobile-order: 5" rel="noopener noreferrer" :title="t('header.guide')" :aria-label="t('header.guide')">
+        <!--
+          2. Ajuda: Guia e Instalar com texto; abaixo de 1200px, só o ícone (com dica).
+          Guia do próprio site: aba nomeada, reaproveitada a cada clique (openGuide). Link externo: aba nova.
+        -->
+        <a v-if="guideUrl" :href="guideUrl" :target="isSiteGuide ? GUIDE_WINDOW : '_blank'" :rel="isSiteGuide ? undefined : 'noopener noreferrer'" class="guide-btn drawer-item" style="--mobile-order: 5" :title="t('header.guide')" :aria-label="t('header.guide')" @click="openGuide">
           <BookOpen :size="16" />
           <span class="btn-text show-mobile">{{ $t('header.guide') }}</span>
           <span class="btn-label hide-mobile">{{ $t('header.guide') }}</span>
@@ -138,6 +141,7 @@ import { useI18n } from 'vue-i18n';
 import LanguageSwitcher from './LanguageSwitcher.vue';
 import BaseModal from './modals/BaseModal.vue';
 import { getAppVersionInfo } from '../utils/appVersion';
+import { GUIDE_WINDOW } from '../utils/appGuide';
 
 const props = defineProps<{
   title: string;
@@ -172,6 +176,40 @@ const versionLine = computed(() => {
   return t('header.version', { app: props.title, version: app.version, date, commit: app.commit });
 });
 const isMobileMenuOpen = ref(false);
+
+// Guia do próprio site (gerado de docs/, ver appGuideUrl): abre numa aba com nome fixo, sem noopener,
+// para o guia mostrar "Voltar ao app" e poder fechar a própria aba (só abas abertas por script podem).
+const guideHref = computed(() => {
+  if (!props.guideUrl) return null;
+  try {
+    return new URL(props.guideUrl, window.location.href);
+  } catch {
+    return null;
+  }
+});
+const isSiteGuide = computed(() => guideHref.value?.origin === window.location.origin);
+let lastGuideUrl = '';
+
+function openGuide(event: MouseEvent) {
+  // Link externo (ex.: Google Slides) e clique com Ctrl/meio etc.: o navegador decide, como num link comum
+  if (!isSiteGuide.value || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const url = guideHref.value!.href;
+  // Se a aba do guia já existe, só volta para ela (sem recarregar, a leitura continua onde parou);
+  // carrega o endereço quando ela é nova ou quando o idioma do app mudou
+  const tab = window.open('', GUIDE_WINDOW);
+  if (!tab) return; // bloqueado: o link segue com o target nomeado
+  event.preventDefault();
+  let isBlank = true;
+  try {
+    isBlank = tab.location.href === 'about:blank';
+  } catch {
+    // a aba está em outro endereço (outra origem): recarrega
+  }
+  if (isBlank || url !== lastGuideUrl) tab.location.href = url;
+  lastGuideUrl = url;
+  tab.focus();
+  isMobileMenuOpen.value = false;
+}
 
 // Destino do FileMenu: no header (desktop/tablet) ou no menu lateral (celular). Mesmo limite do CSS (768px).
 const fileMenuDesktop = ref<HTMLElement | null>(null);

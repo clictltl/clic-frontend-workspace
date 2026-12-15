@@ -81,6 +81,21 @@ To add guides to an app: create `docs/`, add `clicDocs`, register `appDocs({ off
 `vite.config.ts`, add `docs/**` to the PWA `globIgnores`, create `vite.docs.config.ts` (see emoji-coder)
 and the `docs:dev` / `docs:build` scripts.
 
+## "Guide" button in the app
+
+The editor passes `appGuideUrl(locale)` (from `@clic/shared`) to `AppHeader` as `guide-url`
+(see `apps/emoji-coder/src/editor/App.vue`). The address is the `clic-core` shortcut in the app's
+language (`<app_url>guide?lang=<locale>`); in `npm run dev` it is the local preview, and in the offline
+build there is no guide, so the button is hidden.
+
+- `AppHeader` opens guides from the same site in a tab named `clic-guide`, by script. Clicking again
+  goes back to that tab without reloading it (it reloads only if the app language changed). External
+  links (Novelo's Google Slides) still open in a new tab.
+- When the page is in that tab and the editor that opened it is still open, `page.js` turns
+  "Open <app>" into "Back to <app>": it closes the guide tab and focuses the editor. It never opens a
+  second editor. Opened any other way (site link, pasted address), the button stays "Open <app>".
+- The runtime (student view) has no guide button for now; a student guide may come later.
+
 ## Commands
 
 - `npm run docs:dev -w apps/<app>` — only the guides, without the app; the root opens the first guide.
