@@ -37,6 +37,17 @@ export default {
     back_home: 'Back to home'
   },
 
+  // Guide pages (docs/), generated at build time by packages/shared/build/appDocs.ts
+  docs: {
+    open_app: 'Open {app}',
+    toc: 'Contents',
+    updated: 'Updated on {date}',
+    section_link: 'Link to this section',
+    quick_guide: 'Quick guide',
+    full_guide: 'Full guide',
+    print: 'Print or save as PDF'
+  },
+
   runtime: {
     created_with: 'Created with',
     open_in_editor: 'Open in editor',

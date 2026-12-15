@@ -37,6 +37,17 @@ export default {
     back_home: 'Voltar ao início'
   },
 
+  // Páginas dos guias (docs/), geradas no build por packages/shared/build/appDocs.ts
+  docs: {
+    open_app: 'Abrir o {app}',
+    toc: 'Sumário',
+    updated: 'Atualizado em {date}',
+    section_link: 'Link para esta seção',
+    quick_guide: 'Guia rápido',
+    full_guide: 'Guia completo',
+    print: 'Imprimir ou salvar PDF'
+  },
+
   runtime: {
     created_with: 'Criado com',
     open_in_editor: 'Abrir no editor',

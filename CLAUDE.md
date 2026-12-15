@@ -58,6 +58,11 @@ empacotados no plugin correspondente; nunca edite um `dist` diretamente.
    logs gravados: se mudarem, o replay mantém compatibilidade com o formato antigo.
 7. **Ícones:** na interface, use sempre `@lucide/vue` ou um SVG. Nunca coloque emojis
    direto no HTML/template, para garantir consistência entre navegadores.
+8. **Guias:** cada app tem guias para professores em `apps/<app>/docs/<locale>/` (Markdown → páginas
+   estáticas no build; detalhes em `packages/shared/build/docs/README.md`). Mudança visível no app
+   atualiza o guia no mesmo commit; capturas desatualizadas são apontadas para o usuário refazer.
+   Os `#id` das seções saem dos títulos e podem estar colados no site: não renomeie títulos de guias
+   publicados sem avisar.
 
 ## Versões
 - **Versão do app** (`version` no `package.json` de cada app): sobe a cada publicação em produção, com
@@ -85,6 +90,9 @@ Um app por vez. `<app>` é o nome da pasta em `apps/` (`chatbot`, `graph-builder
    `git commit -m "build: <App> x.y.z (workspace <commit>, tag <app>-vx.y.z)"`.
 8. **Push:** dos dois repositórios, com o Sync do VS Code. Pelo terminal, `git push --follow-tags`.
    No workspace, conferir com `git ls-remote --tags origin` se a tag nova chegou.
+
+Correções só de texto nos guias podem ser publicadas sem release do app: passo a passo no
+README dos guias.
 
 ## Git
 - Commits no padrão Conventional Commits (`feat(app): ...`, `fix(shared): ...`), em inglês.
