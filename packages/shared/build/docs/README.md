@@ -21,6 +21,8 @@ apps/<app>/docs/
 ```
 
 - File names in English. Only `guide.md` and `quick-guide.md` become pages; other `.md` files are ignored.
+- Language folders are `ll` or `ll-RR`: language in lower case, region in upper case (`pt-BR`, `en`, `es-ES`).
+  The `/guide` shortcut on the site only finds folders in this format; any other name stops the build.
 - Each file starts with a metadata block. `title` is required (browser tab); `description` is used in
   link previews (WhatsApp, site).
   ```markdown
@@ -29,11 +31,32 @@ apps/<app>/docs/
   description: One sentence about the app.
   ---
   ```
-- Images live in `img/` and are linked with relative paths: `![Alt text](img/block-move-forward.png)`.
-  PNG size is written into the HTML; images inside tables are shown at half size (screenshots are taken
-  zoomed in). Keep images light (warning above 300 KB).
+- Images live in `img/` and are linked with relative paths: `![Alt text](img/block-move-forward.webp)`.
+  Their size is written into the HTML; images inside tables are shown at half size (screenshots are taken
+  zoomed in). Keep images few and light (warning above 300 KB): each one goes through PHP on its first
+  visit in production. See [Images](#images).
 - Raw HTML in Markdown is disabled: it shows up as text.
 - External links open in a new tab; in print, their address is shown next to the text.
+
+### Images
+
+Always WebP (`.webp`): it is smaller than PNG and JPEG in both modes below, and every current browser
+shows it. PNG, JPEG and GIF still work but the build warns. Convert with ImageMagick (`convert`) or
+`cwebp`, then delete the original and update the link in the `.md`:
+
+- **Screenshots** (a whole screen or a large area, with shadows and gradients): lossy, quality 85.
+  Resize to 1200 px wide first if larger.
+  ```sh
+  convert home-screen.png -resize '1200x>' -quality 85 -define webp:method=6 home-screen.webp
+  ```
+- **Small crops with flat colors or text** (blocks, buttons, the grid, example programs): lossless, so
+  edges and text stay sharp.
+  ```sh
+  convert block-repeat.png -define webp:lossless=true -define webp:method=6 block-repeat.webp
+  ```
+
+For the Caramelo guide this cut the images from 780 KB to 284 KB. Animated GIFs can become animated
+WebP (`ffmpeg -i in.gif -loop 0 out.webp`).
 
 ### Section links are permanent
 
@@ -51,8 +74,7 @@ In the app's `package.json`:
 "clicDocs": { "name": "Caramelo", "slug": "caramelo", "logo": "src/assets/logo_caramelo.svg" }
 ```
 
-`name` appears in the header and footer, `slug` builds the "Open <app>" link (`/app/<slug>/editor`),
-`logo` is copied next to the pages. The footer also shows the app `version` and the date of the last
+`name` appears in the header and footer, `slug` identifies the app, `logo` is copied next to the pages. The footer also shows the app `version` and the date of the last
 commit of the `.md` (file modification date while there are uncommitted changes).
 
 To add guides to an app: create `docs/`, add `clicDocs`, register `appDocs({ offline: isOffline })` in
@@ -70,14 +92,40 @@ and the `docs:dev` / `docs:build` scripts.
 Output: `dist/docs/<locale>/guide.html`, `dist/docs/<locale>/img/` and `dist/docs/assets/`
 (Rubik font and logos).
 
+## On the site
+
+The `clic-core` plugin serves `dist/docs/` of each app plugin under `/app/<slug>/docs/`.
+
+- **Links** (from the site, teaching materials or the app): use the shortcut `/app/<slug>/guide`
+  (or `/app/<slug>/quick-guide`), optionally with `#section`. It redirects (302) to
+  `/app/<slug>/docs/<locale>/guide.html`; the browser keeps the `#section`. Do not build the
+  `docs/<locale>/...` path in the app.
+- **Language:** `?lang=xx` if given, then the WordPress user's language (`en-US`, then `en`), then `pt-BR`.
+- **Relative links only:** the page links to the editor (`../../editor`) and the site home
+  (`../../../../`) relative to its own address, so it works on any domain or subfolder. Opening the
+  files straight from the plugin URL (`wp-content/plugins/...`) is not supported.
+- **Cache:** the `.html` is sent with `no-cache`; every other file in `docs/` is cached for a year
+  (`immutable`). That is why the generator adds `?v=<content hash>` to every image, logo and the font
+  (also the `url()` in the inlined CSS). Anything new that is not HTML (a CSS or JS file, a video)
+  must be linked with `?v=` too, or a changed file stays old in browsers for up to a year.
+- **File types served from `docs/`:** html, png, jpg/jpeg, gif, webp, svg, ico, woff2/woff/ttf, css, js,
+  json, mp3/wav and wasm. Anything else (avif, mp4, webm, pdf…) returns 404: ask for it in `clic-core` first.
+- **Search engines:** only the exact paths `docs/<locale>/guide.html` and `docs/<locale>/quick-guide.html`
+  (no query string) are indexed; every other page gets `noindex`. A guide with another name needs a
+  back-end change to be indexed.
+- **Service worker:** keep `docs/**` in the PWA `globIgnores`, or opening the editor downloads every
+  guide image. Visited guide pages still work offline through the navigation cache.
+
 ## Build checks
 
 Errors stop `build` and `docs:build` (file and line in the message):
+- language folder not in the `ll` / `ll-RR` format;
 - image not found, or image outside the guide folder (absolute or external URL);
 - link to a section (`#id`) or guide (`quick-guide.html#id`) that does not exist;
 - missing `title`.
 
-Warnings do not stop the build: image not used by any guide, image above 300 KB, missing `description`.
+Warnings do not stop the build: image not used by any guide, image above 300 KB, image that is not
+`.webp`, missing `description`.
 
 ## Publishing only the documentation
 

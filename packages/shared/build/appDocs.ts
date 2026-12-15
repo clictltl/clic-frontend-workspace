@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, posix, resolve } from 'node:path';
@@ -15,6 +16,8 @@ import { markup, renderLayout, type TocEntry } from './docs/layout.ts';
  * - Dados do app (nome, slug da rota, logo): campo "clicDocs" do package.json do app; versão: "version".
  * - build: gera docs/<locale>/<guia>.html, as imagens e docs/assets/ (fonte e logos) no dist.
  *   Página estática, sem o JS do app. O visual (esqueleto do HTML, CSS, script, ícones) fica em build/docs/.
+ * - Em produção o clic-core serve dist/docs/ em /app/{slug}/docs/ (o atalho /app/{slug}/guide redireciona
+ *   para lá). Fora o .html, tudo vai com cache de 1 ano: imagens, fonte e logos são pedidos com ?v=<hash>.
  * - dev: serve as mesmas páginas em {base}docs/..., geradas a cada acesso (pré-visualização).
  * - offline (single-file): não gera nada.
  * - docsOnly (comandos docs:dev e docs:build, via docsConfig.ts): só os guias, sem o app.
@@ -23,6 +26,10 @@ import { markup, renderLayout, type TocEntry } from './docs/layout.ts';
 const DOCS_DIR = 'docs';
 const ASSETS = 'assets';
 const GUIDES = ['guide', 'quick-guide'];
+/** Pastas de idioma: ll ou ll-RR (pt-BR, en, es-ES); o atalho /guide do clic-core só encontra esse formato */
+const LOCALE_DIR = /^[a-z]{2}(-[A-Z]{2})?$/;
+/** Imagens devem ser .webp (menores; cada imagem passa pelo PHP na primeira visita) */
+const PREFER_WEBP = ['png', 'jpg', 'jpeg', 'gif'];
 
 const MIME: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
@@ -42,8 +49,10 @@ interface PageContext {
   locales: string[];
   guides: string[];
   updated?: Date;
-  /** Pasta do .md, para ler o tamanho das imagens */
+  /** Pasta do .md, para ler o tamanho e a versão (?v=) das imagens */
   dir?: string;
+  /** Fonte e logos (nome em docs/assets/ -> arquivo de origem), para a versão (?v=) */
+  assets?: Record<string, string>;
   /** Só no dev: problemas encontrados pela conferência, mostrados no topo da página */
   issues?: { errors: string[]; warnings: string[] };
 }
@@ -74,22 +83,40 @@ export function slugify(text: string): string {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'secao';
 }
 
-/** Largura e altura de um PNG (cabeçalho IHDR); null para outros formatos. */
-function pngSize(path: string): { width: number; height: number } | null {
-  try {
-    const buf = readFileSync(path);
-    if (buf.readUInt32BE(12) !== 0x49484452) return null; // 'IHDR'
-    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
-  } catch {
+/** Largura e altura de um WebP, PNG ou GIF, lidas do cabeçalho; null para outros formatos. */
+export function imageSize(buf: Buffer): { width: number; height: number } | null {
+  const ascii = (start: number, end: number) => buf.toString('ascii', start, end);
+  if (buf.length >= 30 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') {
+    const chunk = ascii(12, 16);
+    if (chunk === 'VP8 ') return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+    if (chunk === 'VP8L') {
+      const bits = buf.readUInt32LE(21);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+    }
+    if (chunk === 'VP8X') return { width: buf.readUIntLE(24, 3) + 1, height: buf.readUIntLE(27, 3) + 1 };
     return null;
   }
+  if (buf.length >= 24 && buf.readUInt32BE(0) === 0x89504e47 && ascii(12, 16) === 'IHDR') {
+    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  }
+  if (buf.length >= 10 && ascii(0, 4) === 'GIF8') return { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8) };
+  return null;
+}
+
+/** Versão de um arquivo para o ?v= (muda só quando o conteúdo muda). */
+const contentHash = (buf: Buffer) => createHash('sha256').update(buf).digest('hex').slice(0, 10);
+/** Endereço do arquivo com ?v=<hash>; sem o arquivo, o endereço como está (a conferência aponta o erro). */
+function versioned(url: string, file: string): { url: string; buf?: Buffer } {
+  if (!existsSync(file)) return { url };
+  const buf = readFileSync(file);
+  return { url: `${url}?v=${contentHash(buf)}`, buf };
 }
 
 // HTML cru desligado: o Markdown não consegue inserir HTML na página
 function createMarkdown(): MarkdownIt {
   const md = new MarkdownIt({ html: false, linkify: true });
 
-  // Títulos ## e ###: id único (para o sumário e os links de seção); imagens: tamanho no HTML
+  // Títulos ## e ###: id único (para o sumário e os links de seção); imagens: tamanho e ?v= no HTML
   md.core.ruler.push('clic_docs', (state) => {
     const env = state.env as { toc: TocEntry[]; dir?: string };
     const used = new Map<string, number>();
@@ -110,7 +137,11 @@ function createMarkdown(): MarkdownIt {
       if (token.type === 'inline' && env.dir) {
         for (const child of token.children ?? []) {
           if (child.type !== 'image') continue;
-          const size = pngSize(join(env.dir, child.attrGet('src') ?? ''));
+          const src = child.attrGet('src') ?? '';
+          if (/^([a-z]+:|\/)/i.test(src)) continue;
+          const { url, buf } = versioned(src, join(env.dir, decodeURIComponent(src)));
+          child.attrSet('src', url);
+          const size = buf && imageSize(buf);
           if (!size) continue;
           const scale = inTable ? markup.tableImageScale : 1;
           child.attrSet('width', String(Math.round(size.width * scale)));
@@ -167,7 +198,10 @@ export function renderDocPage(source: string, ctx: PageContext): string {
     updated: ctx.updated,
     issues: ctx.issues,
     t: (key, params) => t(ctx.locale, key, params),
-    assets: `../${ASSETS}`
+    asset: (name) => {
+      const file = ctx.assets?.[name];
+      return file ? versioned(`../${ASSETS}/${name}`, file).url : `../${ASSETS}/${name}`;
+    }
   });
 }
 
@@ -232,6 +266,7 @@ function renderPage(docsRoot: string, appRoot: string, page: DocFile, pages: Doc
     guides: GUIDES.filter((g) => targets.some((p) => p.locale === target.locale && p.guide === g)),
     updated: updatedAt(join(docsRoot, page.path)),
     dir: dirname(join(docsRoot, page.path)),
+    assets: sharedAssets(appRoot),
     issues: issues && {
       errors: issues.errors.filter((i) => !i.page || i.page === page.path).map(formatIssue),
       warnings: issues.warnings.filter((i) => !i.page || i.page === page.path).map(formatIssue)
@@ -275,8 +310,9 @@ const MAX_IMAGE_KB = 300;
 export const formatIssue = (i: DocIssue) => `${i.file}${i.line ? `:${i.line}` : ''}: ${i.message}`;
 
 /**
- * Confere os guias antes de gerar. Erros param o build: imagem que não existe, link para seção ou guia
- * que não existe, falta de `title`. Avisos não param: imagem sem uso, imagem grande, falta de `description`.
+ * Confere os guias antes de gerar. Erros param o build: pasta de idioma fora do formato, imagem que não
+ * existe, link para seção ou guia que não existe, falta de `title`. Avisos não param: imagem sem uso,
+ * imagem grande, imagem que não é .webp, falta de `description`.
  */
 export function checkDocs(docsRoot: string): DocCheck {
   const { pages, assets } = listDocFiles(docsRoot);
@@ -306,6 +342,9 @@ export function checkDocs(docsRoot: string): DocCheck {
   for (const doc of analyzed) {
     const file = `${DOCS_DIR}/${doc.page.path}`;
     const issue = (message: string, line?: number): DocIssue => ({ file, line, message, page: doc.page.path });
+    if (!LOCALE_DIR.test(doc.target.locale)) {
+      errors.push(issue(`pasta de idioma fora do formato ll ou ll-RR: ${doc.target.locale} (ex.: pt-BR, en, es-ES)`));
+    }
     if (!doc.meta.title) errors.push(issue('falta o "title" no bloco de metadados (--- no topo do arquivo)', 1));
     if (!doc.meta.description) warnings.push(issue('falta a "description" no bloco de metadados (prévia do link)', 1));
 
@@ -338,6 +377,8 @@ export function checkDocs(docsRoot: string): DocCheck {
     const file = `${DOCS_DIR}/${asset}`;
     if (!used.has(asset)) warnings.push({ file, message: 'imagem que nenhum guia usa' });
     else {
+      const ext = asset.split('.').pop()!.toLowerCase();
+      if (PREFER_WEBP.includes(ext)) warnings.push({ file, message: `imagem em .${ext}: converta para .webp (veja o README dos guias)` });
       const kb = Math.round(statSync(join(docsRoot, asset)).size / 1024);
       if (kb > MAX_IMAGE_KB) warnings.push({ file, message: `imagem grande (${kb} KB; limite sugerido ${MAX_IMAGE_KB} KB)` });
     }

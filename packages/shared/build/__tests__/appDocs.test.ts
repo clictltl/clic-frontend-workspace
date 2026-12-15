@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
-import { buildDocs, checkDocs, formatIssue, parseFrontMatter, renderDocPage, slugify } from '../appDocs';
+import { buildDocs, checkDocs, formatIssue, imageSize, parseFrontMatter, renderDocPage, slugify } from '../appDocs';
 import { docsConfig } from '../docsConfig';
 
 /** PNG mínimo: só a assinatura e o cabeçalho IHDR, que é o que o gerador lê. */
@@ -16,6 +16,27 @@ function fakePng(width: number, height: number): Buffer {
   buf.write('IHDR', 12, 'ascii');
   buf.writeUInt32BE(width, 16);
   buf.writeUInt32BE(height, 20);
+  return buf;
+}
+
+/** Cabeçalho RIFF/WEBP com o primeiro bloco (VP8X, VP8 ou VP8L), que é de onde sai o tamanho. */
+function fakeWebp(width: number, height: number, chunk: 'VP8X' | 'VP8 ' | 'VP8L' = 'VP8X'): Buffer {
+  const buf = Buffer.alloc(40);
+  buf.write('RIFF', 0, 'ascii');
+  buf.writeUInt32LE(32, 4);
+  buf.write('WEBP', 8, 'ascii');
+  buf.write(chunk, 12, 'ascii');
+  if (chunk === 'VP8X') {
+    buf.writeUIntLE(width - 1, 24, 3);
+    buf.writeUIntLE(height - 1, 27, 3);
+  } else if (chunk === 'VP8 ') {
+    Buffer.from([0x9d, 0x01, 0x2a]).copy(buf, 23);
+    buf.writeUInt16LE(width, 26);
+    buf.writeUInt16LE(height, 28);
+  } else {
+    buf[20] = 0x2f;
+    buf.writeUInt32LE((width - 1) | ((height - 1) << 14), 21);
+  }
   return buf;
 }
 
@@ -38,6 +59,21 @@ describe('slugify', () => {
   it('tira acentos e pontuação', () => {
     expect(slugify('A área de execução')).toBe('a-area-de-execucao');
     expect(slugify('Blocos: Ação, Repetição!')).toBe('blocos-acao-repeticao');
+  });
+});
+
+describe('imageSize', () => {
+  it('lê WebP (com e sem perda, estendido), PNG e GIF', () => {
+    expect(imageSize(fakeWebp(1200, 675, 'VP8 '))).toEqual({ width: 1200, height: 675 });
+    expect(imageSize(fakeWebp(240, 96, 'VP8L'))).toEqual({ width: 240, height: 96 });
+    expect(imageSize(fakeWebp(5000, 3000, 'VP8X'))).toEqual({ width: 5000, height: 3000 });
+    expect(imageSize(fakePng(400, 200))).toEqual({ width: 400, height: 200 });
+    const gif = Buffer.alloc(13);
+    gif.write('GIF89a', 0, 'ascii');
+    gif.writeUInt16LE(64, 6);
+    gif.writeUInt16LE(32, 8);
+    expect(imageSize(gif)).toEqual({ width: 64, height: 32 });
+    expect(imageSize(Buffer.from('<svg/>'))).toBeNull();
   });
 });
 
@@ -66,12 +102,18 @@ describe('renderDocPage', () => {
     expect(html).toContain('class="bare-link">https://clic.tltlab.org/app/x</a>');
   });
 
-  it('põe o tamanho das imagens no HTML, com metade dentro das tabelas', () => {
+  it('põe o tamanho das imagens no HTML, com metade dentro das tabelas, e a versão no endereço', () => {
     const dir = mkdtempSync(join(tmpdir(), 'clic-docs-'));
-    writeFileSync(join(dir, 'a.png'), fakePng(400, 200));
-    const html = page('![A](a.png)\n\n| Bloco |\n| --- |\n| ![B](a.png) |\n', { dir });
-    expect(html).toContain('<img src="a.png" alt="A" width="400" height="200">');
-    expect(html).toContain('<img src="a.png" alt="B" width="200" height="100">');
+    writeFileSync(join(dir, 'a.webp'), fakeWebp(400, 200));
+    const html = page('![A](a.webp)\n\n| Bloco |\n| --- |\n| ![B](a.webp) |\n', { dir });
+    const v = /src="a\.webp\?v=([0-9a-f]{10})"/.exec(html)?.[1];
+    expect(v).toBeDefined();
+    expect(html).toContain(`<img src="a.webp?v=${v}" alt="A" width="400" height="200">`);
+    expect(html).toContain(`<img src="a.webp?v=${v}" alt="B" width="200" height="100">`);
+    // A versão só muda quando o conteúdo muda
+    expect(page('![A](a.webp)', { dir })).toContain(`a.webp?v=${v}"`);
+    writeFileSync(join(dir, 'a.webp'), fakeWebp(401, 200));
+    expect(page('![A](a.webp)', { dir })).not.toContain(`a.webp?v=${v}"`);
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -79,7 +121,10 @@ describe('renderDocPage', () => {
     const html = page('---\ntitle: Guia do Teste\n---\n# Oi\n', { updated: new Date(2026, 11, 15) });
     expect(html).toContain('<title>Guia do Teste</title>');
     expect(html).toContain('<html lang="pt-BR">');
-    expect(html).toContain('href="/app/teste/editor"');
+    // Links relativos: a página fica em /app/{slug}/docs/<locale>/<guia>.html
+    expect(html).toContain('href="../../editor"');
+    expect(html).toContain('<a href="../../../../">CLIC</a>');
+    expect(html).not.toMatch(/(href|src)="\//);
     expect(html).toContain('Abrir o Teste');
     expect(html).toContain('Imprimir ou salvar PDF');
     expect(html).toContain('Teste 1.2.3 · Atualizado em 15/12/2026');
@@ -112,14 +157,14 @@ describe('guias de um app (checkDocs, buildDocs e docs:build)', () => {
     mkdirSync(join(root, path, '..'), { recursive: true });
     writeFileSync(join(root, path), content);
   };
-  const GOOD = '---\ntitle: Guia\ndescription: Frase\n---\n# Guia\n\n## Uma seção\n\n![A](img/a.png)\n\nVeja [a seção](#uma-secao).\n';
+  const GOOD = '---\ntitle: Guia\ndescription: Frase\n---\n# Guia\n\n## Uma seção\n\n![A](img/a.webp)\n\nVeja [a seção](#uma-secao).\n';
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'clic-app-'));
     docs = join(root, 'docs');
     write('package.json', JSON.stringify({ version: '1.0.0', clicDocs: { name: 'Teste', slug: 'teste', logo: 'logo.svg' } }));
     write('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
-    write('docs/pt-BR/img/a.png', fakePng(10, 10));
+    write('docs/pt-BR/img/a.webp', fakeWebp(10, 10));
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -140,19 +185,38 @@ describe('guias de um app (checkDocs, buildDocs e docs:build)', () => {
     ]);
     expect(warnings.map(formatIssue)).toEqual([
       'docs/pt-BR/guide.md:1: falta a "description" no bloco de metadados (prévia do link)',
-      'docs/pt-BR/img/a.png: imagem que nenhum guia usa'
+      'docs/pt-BR/img/a.webp: imagem que nenhum guia usa'
     ]);
   });
 
   it('a linha considera o bloco de metadados', () => {
-    write('docs/pt-BR/guide.md', '---\ntitle: G\ndescription: D\n---\n# G\n\n![A](img/a.png) ![B](img/b.png)\n');
-    expect(checkDocs(docs).errors.map(formatIssue)).toEqual(['docs/pt-BR/guide.md:7: imagem não encontrada: img/b.png']);
+    write('docs/pt-BR/guide.md', '---\ntitle: G\ndescription: D\n---\n# G\n\n![A](img/a.webp) ![B](img/b.webp)\n');
+    expect(checkDocs(docs).errors.map(formatIssue)).toEqual(['docs/pt-BR/guide.md:7: imagem não encontrada: img/b.webp']);
+  });
+
+  it('erro para pasta de idioma fora do formato ll ou ll-RR', () => {
+    write('docs/pt-br/guide.md', GOOD);
+    write('docs/pt-br/img/a.webp', fakeWebp(10, 10));
+    write('docs/en/guide.md', GOOD.replace('img/a.webp', '../pt-BR/img/a.webp'));
+    write('docs/es-ES/guide.md', GOOD.replace('img/a.webp', '../pt-BR/img/a.webp'));
+    expect(checkDocs(docs).errors.map(formatIssue)).toEqual([
+      'docs/pt-br/guide.md: pasta de idioma fora do formato ll ou ll-RR: pt-br (ex.: pt-BR, en, es-ES)'
+    ]);
+  });
+
+  it('aviso para imagem que não é .webp', () => {
+    write('docs/pt-BR/guide.md', GOOD.replace('img/a.webp', 'img/b.png'));
+    write('docs/pt-BR/img/b.png', fakePng(10, 10));
+    expect(checkDocs(docs).warnings.map(formatIssue)).toEqual([
+      'docs/pt-BR/img/a.webp: imagem que nenhum guia usa',
+      'docs/pt-BR/img/b.png: imagem em .png: converta para .webp (veja o README dos guias)'
+    ]);
   });
 
   it('aviso para imagem grande', () => {
     write('docs/pt-BR/guide.md', GOOD);
-    write('docs/pt-BR/img/a.png', Buffer.concat([fakePng(10, 10), Buffer.alloc(301 * 1024)]));
-    expect(checkDocs(docs).warnings.map(formatIssue)).toEqual(['docs/pt-BR/img/a.png: imagem grande (301 KB; limite sugerido 300 KB)']);
+    write('docs/pt-BR/img/a.webp', Buffer.concat([fakeWebp(10, 10), Buffer.alloc(301 * 1024)]));
+    expect(checkDocs(docs).warnings.map(formatIssue)).toEqual(['docs/pt-BR/img/a.webp: imagem grande (301 KB; limite sugerido 300 KB)']);
   });
 
   it('link para seção de outro guia do mesmo idioma', () => {
@@ -164,9 +228,17 @@ describe('guias de um app (checkDocs, buildDocs e docs:build)', () => {
   it('buildDocs: páginas, imagens, fonte e logos; .md fora do padrão é ignorado', () => {
     write('docs/pt-BR/guide.md', GOOD);
     write('docs/pt-BR/notas.md', '# rascunho');
-    expect(buildDocs(docs, root).map((f) => f.fileName).sort()).toEqual([
-      'assets/app-logo.svg', 'assets/logo-clic.svg', 'assets/rubik.woff2', 'pt-BR/guide.html', 'pt-BR/img/a.png'
+    const files = buildDocs(docs, root);
+    expect(files.map((f) => f.fileName).sort()).toEqual([
+      'assets/app-logo.svg', 'assets/logo-clic.svg', 'assets/rubik.woff2', 'pt-BR/guide.html', 'pt-BR/img/a.webp'
     ]);
+    // Tudo que não é HTML vai com cache de 1 ano no servidor: imagens, logos e fonte levam ?v=<hash>
+    const html = String(files.find((f) => f.fileName === 'pt-BR/guide.html')!.source);
+    expect(html).toMatch(/src="img\/a\.webp\?v=[0-9a-f]{10}"/);
+    expect(html).toMatch(/src="\.\.\/assets\/app-logo\.svg\?v=[0-9a-f]{10}"/);
+    expect(html).toMatch(/src="\.\.\/assets\/logo-clic\.svg\?v=[0-9a-f]{10}"/);
+    expect(html).toMatch(/url\('\.\.\/assets\/rubik\.woff2\?v=[0-9a-f]{10}'\)/);
+    expect(html.match(/(img|assets)\/[\w.-]+\.(webp|svg|woff2)(?!\?v=)/g)).toBeNull();
   });
 
   it('docs:build regrava só dist/docs e para com erro', async () => {

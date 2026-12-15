@@ -13,6 +13,13 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const pageCss = () => readFileSync(here('./page.css'), 'utf8');
 const pageJs = () => readFileSync(here('./page.js'), 'utf8');
 
+/**
+ * Links relativos, para funcionar em qualquer domínio ou subpasta do site. A página fica em
+ * /app/{slug}/docs/<locale>/<guia>.html (o atalho /app/{slug}/guide redireciona para lá).
+ */
+const APP_PATH = '../../';
+const SITE_PATH = '../../../../';
+
 export const escapeHtml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -47,8 +54,8 @@ export interface LayoutData {
   issues?: { errors: string[]; warnings: string[] };
   /** Textos fixos no idioma da página (chaves docs.* e header.made_by do @clic/shared) */
   t: (key: string, params?: Record<string, string>) => string;
-  /** Pasta da fonte e dos logos, relativa à página */
-  assets: string;
+  /** Endereço de um arquivo de docs/assets/ (fonte, logos), relativo à página e com ?v=<hash> */
+  asset: (name: string) => string;
 }
 
 const languageName = (code: string) => {
@@ -88,7 +95,7 @@ export function renderLayout(d: LayoutData): string {
   const print = escapeHtml(t('docs.print'));
   actions.push(`<button type="button" class="action-btn" data-print title="${print}">${icons.printer}<span class="label">${print}</span></button>`);
   const openApp = escapeHtml(t('docs.open_app', { app: app.name }));
-  actions.push(`<a class="action-btn primary" href="/app/${app.slug}/editor" title="${openApp}">${icons.play}<span class="label">${openApp}</span></a>`);
+  actions.push(`<a class="action-btn primary" href="${APP_PATH}editor" title="${openApp}">${icons.play}<span class="label">${openApp}</span></a>`);
 
   const tocLabel = escapeHtml(t('docs.toc'));
   const toc = d.toc.length === 0 ? '' : `<nav class="toc" aria-label="${tocLabel}">
@@ -102,7 +109,7 @@ ${d.toc.map((e) => `<li class="level-${e.level}"><a href="#${e.id}">${escapeHtml
   // Versão e data: no rodapé da tela e, na impressão, no topo da primeira página
   const versionLine = [`${escapeHtml(app.name)} ${escapeHtml(app.version)}`];
   if (d.updated) versionLine.push(escapeHtml(t('docs.updated', { date: new Intl.DateTimeFormat(d.locale).format(d.updated) })));
-  const footer = [...versionLine, '<a href="/">CLIC</a>'];
+  const footer = [...versionLine, `<a href="${SITE_PATH}">CLIC</a>`];
   const description = d.description ? `\n<meta name="description" content="${escapeHtml(d.description)}">` : '';
 
   return `<!DOCTYPE html>
@@ -112,13 +119,13 @@ ${d.toc.map((e) => `<li class="level-${e.level}"><a href="#${e.id}">${escapeHtml
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(d.title)}</title>${description}
 <style>
-${pageCss()}</style>
+${pageCss().replace(/\.\.\/assets\/([\w.-]+)/g, (_, name) => d.asset(name))}</style>
 </head>
 <body>
 <header class="doc-header">
 <div class="brand-card">
-<img class="app-logo" src="${d.assets}/app-logo.svg" alt="${escapeHtml(app.name)}">
-<span class="made-by"><span class="made-by-text">${escapeHtml(t('header.made_by'))}</span><a href="/"><img class="clic-logo" src="${d.assets}/logo-clic.svg" alt="CLIC"></a></span>
+<img class="app-logo" src="${d.asset('app-logo.svg')}" alt="${escapeHtml(app.name)}">
+<span class="made-by"><span class="made-by-text">${escapeHtml(t('header.made_by'))}</span><a href="${SITE_PATH}"><img class="clic-logo" src="${d.asset('logo-clic.svg')}" alt="CLIC"></a></span>
 </div>
 <p class="print-meta">${versionLine.join(' · ')}</p>
 <nav class="doc-actions">
