@@ -43,6 +43,8 @@ export interface LayoutData {
   app: { name: string; slug: string; version: string };
   title: string;
   description?: string;
+  /** Se há ícone da aba (docs/assets/app-icon.png, o mesmo ícone do app) */
+  icon?: boolean;
   /** Texto do guia já convertido para HTML */
   content: string;
   toc: TocEntry[];
@@ -114,13 +116,17 @@ ${d.toc.map((e) => `<li class="level-${e.level}"><a href="#${e.id}">${escapeHtml
   if (d.updated) versionLine.push(escapeHtml(t('docs.updated', { date: new Intl.DateTimeFormat(d.locale).format(d.updated) })));
   const footer = [...versionLine, `<a href="${SITE_PATH}">CLIC</a>`];
   const description = d.description ? `\n<meta name="description" content="${escapeHtml(d.description)}">` : '';
+  // Ícone da aba: o mesmo do app, para reconhecer o guia ao lado do editor
+  const icon = d.icon
+    ? `\n<link rel="icon" type="image/png" href="${d.asset('app-icon.png')}">\n<link rel="apple-touch-icon" href="${d.asset('app-icon.png')}">`
+    : '';
 
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(d.locale)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(d.title)}</title>${description}
+<title>${escapeHtml(d.title)}</title>${description}${icon}
 <style>
 ${pageCss().replace(/\.\.\/assets\/([\w.-]+)/g, (_, name) => d.asset(name))}</style>
 </head>

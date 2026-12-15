@@ -253,6 +253,27 @@ describe('guias de um app (checkDocs, buildDocs e docs:build)', () => {
     expect(html.match(/(img|assets)\/[\w.-]+\.(webp|svg|woff2)(?!\?v=)/g)).toBeNull();
   });
 
+  it('ícone da aba: o do app (public/pwa-192x192.png) ou o do "clicDocs"; sem arquivo, sem ícone', () => {
+    write('docs/pt-BR/guide.md', GOOD);
+    const iconLink = /<link rel="icon" type="image\/png" href="\.\.\/assets\/app-icon\.png\?v=([0-9a-f]{10})">/;
+    const html = () => String(buildDocs(docs, root).find((f) => f.fileName === 'pt-BR/guide.html')!.source);
+    expect(html()).not.toContain('rel="icon"');
+
+    write('public/pwa-192x192.png', fakePng(192, 192));
+    const files = buildDocs(docs, root);
+    expect(files.map((f) => f.fileName)).toContain('assets/app-icon.png');
+    const v = iconLink.exec(html())?.[1];
+    expect(v).toBeDefined();
+    expect(html()).toContain(`<link rel="apple-touch-icon" href="../assets/app-icon.png?v=${v}">`);
+
+    write('icone.png', fakePng(64, 64));
+    write('package.json', JSON.stringify({ version: '1.0.0', clicDocs: { name: 'Teste', slug: 'teste', logo: 'logo.svg', icon: 'icone.png' } }));
+    expect(iconLink.exec(html())?.[1]).not.toBe(v);
+
+    write('package.json', JSON.stringify({ version: '1.0.0', clicDocs: { name: 'Teste', slug: 'teste', logo: 'logo.svg', icon: 'nao-existe.png' } }));
+    expect(() => buildDocs(docs, root)).toThrow(/Ícone do "clicDocs" não encontrado: nao-existe\.png/);
+  });
+
   it('docs:build regrava só dist/docs e para com erro', async () => {
     write('docs/pt-BR/guide.md', GOOD);
     write('dist/version.json', '{}');

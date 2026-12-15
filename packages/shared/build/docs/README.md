@@ -77,7 +77,9 @@ In the app's `package.json`:
 "clicDocs": { "name": "Caramelo", "slug": "caramelo", "logo": "src/assets/logo_caramelo.svg" }
 ```
 
-`name` appears in the header and footer, `slug` identifies the app, `logo` is copied next to the pages. The footer also shows the app `version` and the date of the last
+`name` appears in the header and footer, `slug` identifies the app, `logo` is copied next to the pages.
+The browser tab icon is the app icon, `public/pwa-192x192.png` (the same as the editor); add an optional
+`"icon": "<path>"` to `clicDocs` to use another file. The footer also shows the app `version` and the date of the last
 commit of the `.md` (file modification date while there are uncommitted changes).
 
 To add guides to an app: create `docs/`, add `clicDocs`, register `appDocs({ offline: isOffline })` in
@@ -108,7 +110,7 @@ build there is no guide, so the button is hidden.
   The offline build (single file) has no guides.
 
 Output: `dist/docs/<locale>/guide.html`, `dist/docs/<locale>/img/` and `dist/docs/assets/`
-(Rubik font and logos).
+(Rubik font, logos and tab icon).
 
 ## On the site
 

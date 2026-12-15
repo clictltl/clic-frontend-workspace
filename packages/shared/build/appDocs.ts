@@ -13,7 +13,8 @@ import { markup, renderLayout, type TocEntry } from './docs/layout.ts';
 /**
  * Guias das ferramentas (documentação para professores), escritos em Markdown no próprio app.
  * - Fonte: apps/<app>/docs/<locale>/<guia>.md (guide.md, quick-guide.md) e as imagens em docs/<locale>/img/.
- * - Dados do app (nome, slug da rota, logo): campo "clicDocs" do package.json do app; versão: "version".
+ * - Dados do app (nome, slug da rota, logo e, opcional, ícone da aba): campo "clicDocs" do package.json do app;
+ *   versão: "version". Ícone da aba: public/pwa-192x192.png (o mesmo do app), se não houver "icon".
  * - build: gera docs/<locale>/<guia>.html, as imagens e docs/assets/ (fonte e logos) no dist.
  *   Página estática, sem o JS do app. O visual (esqueleto do HTML, CSS, script, ícones) fica em build/docs/.
  * - Em produção o clic-core serve dist/docs/ em /app/{slug}/docs/ (o atalho /app/{slug}/guide redireciona
@@ -38,7 +39,7 @@ const MIME: Record<string, string> = {
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-export interface DocsAppInfo { name: string; slug: string; logo: string; version: string }
+export interface DocsAppInfo { name: string; slug: string; logo: string; version: string; /** Ícone da aba (opcional) */ icon?: string }
 export interface DocMeta { title?: string; description?: string }
 interface DocFile { path: string; source: string }
 interface PageContext {
@@ -203,6 +204,7 @@ export function renderDocPage(source: string, ctx: PageContext): string {
     app: ctx.app,
     title: meta.title ?? /<h1>(.*?)<\/h1>/.exec(content)?.[1] ?? ctx.app.name,
     description: meta.description,
+    icon: Boolean(ctx.assets?.['app-icon.png']),
     content,
     toc: env.toc,
     locales: ctx.locales,
@@ -264,7 +266,10 @@ function readAppInfo(appRoot: string): DocsAppInfo {
   if (!info?.name || !info?.slug || !info?.logo) {
     throw new Error(`[clic-app-docs] Falta o campo "clicDocs": { "name", "slug", "logo" } no package.json de ${appRoot}`);
   }
-  return { name: info.name, slug: info.slug, logo: info.logo, version: pkg.version };
+  if (info.icon && !existsSync(join(appRoot, info.icon))) {
+    throw new Error(`[clic-app-docs] Ícone do "clicDocs" não encontrado: ${info.icon} (em ${appRoot})`);
+  }
+  return { name: info.name, slug: info.slug, logo: info.logo, version: pkg.version, icon: info.icon };
 }
 
 function renderPage(docsRoot: string, appRoot: string, page: DocFile, pages: DocFile[], issues?: DocCheck): string {
@@ -286,14 +291,20 @@ function renderPage(docsRoot: string, appRoot: string, page: DocFile, pages: Doc
   });
 }
 
-// Fonte e logos, em docs/assets/ (compartilhados por todos os idiomas)
+const DEFAULT_ICON = 'public/pwa-192x192.png';
+
+// Fonte, logos e ícone da aba, em docs/assets/ (compartilhados por todos os idiomas)
 function sharedAssets(appRoot: string): Record<string, string> {
   const require = createRequire(import.meta.url);
-  return {
+  const info = readAppInfo(appRoot);
+  const assets: Record<string, string> = {
     'rubik.woff2': require.resolve('@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2'),
     'logo-clic.svg': here('../src/assets/logo-clic.svg'),
-    'app-logo.svg': join(appRoot, readAppInfo(appRoot).logo)
+    'app-logo.svg': join(appRoot, info.logo)
   };
+  const icon = join(appRoot, info.icon ?? DEFAULT_ICON);
+  if (existsSync(icon)) assets['app-icon.png'] = icon;
+  return assets;
 }
 
 /** Tudo o que vai para dist/docs/: nome do arquivo (relativo a docs/) e conteúdo. */
