@@ -2,6 +2,11 @@
   "name": "@clic/emoji-coder",
   "private": true,
   "version": "1.2.1",
+  "clicDocs": {
+    "name": "Caramelo",
+    "slug": "caramelo",
+    "logo": "src/assets/logo_caramelo.svg"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +14,9 @@
     "build:github": "vue-tsc && vite build --mode github",
     "build:offline": "vite build --mode offline",
     "deploy": "npm run build:github && touch dist/.nojekyll",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "docs:dev": "vite --config vite.docs.config.ts",
+    "docs:build": "vite build --config vite.docs.config.ts"
   },
   "dependencies": {
     "@blockly/field-colour": "^6.0.12",

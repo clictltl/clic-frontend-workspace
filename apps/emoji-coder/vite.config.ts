@@ -5,6 +5,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 import { VitePWA } from 'vite-plugin-pwa'
 import { appBuildInfo } from '../../packages/shared/build/appBuildInfo.ts'
 import { blocklyMedia } from '../../packages/shared/build/blocklyMedia.ts'
+import { appDocs } from '../../packages/shared/build/appDocs.ts'
 
 export default defineConfig(({ mode }) => {
   const isGithub = mode === 'github'
@@ -26,6 +27,8 @@ export default defineConfig(({ mode }) => {
       vue(),
       buildInfo.plugin,
       blocklyMedia({ offline: isOffline }),
+      // Guias em docs/ -> dist/docs/ (páginas estáticas, sem o JS do app)
+      appDocs({ offline: isOffline }),
       ...(isOffline ? [viteSingleFile()] : [
         VitePWA({
           registerType: 'autoUpdate',
@@ -52,7 +55,7 @@ export default defineConfig(({ mode }) => {
             navigateFallback: null,
             inlineWorkboxRuntime: true,
             // Diz ao PWA para ignorar o arquivo físico index.html, pois o HTML verdadeiro é gerado pelo PHP do WordPress!
-            globIgnores: ['**/index.html'],
+            globIgnores: ['**/index.html', 'docs/**'],
             // Padrão do plugin + mídia do Blockly (lixeira, zoom, sons), para funcionar sem rede
             globPatterns: ['**/*.{js,css,html}', 'assets/blockly-media/*'],
             runtimeCaching: [
