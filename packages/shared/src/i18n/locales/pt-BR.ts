@@ -46,7 +46,8 @@ export default {
     section_link: 'Link para esta seção',
     quick_guide: 'Guia rápido',
     full_guide: 'Guia completo',
-    print: 'Imprimir ou salvar PDF'
+    print: 'Imprimir ou salvar PDF',
+    preparing_print: 'Carregando imagens…'
   },
 
   runtime: {

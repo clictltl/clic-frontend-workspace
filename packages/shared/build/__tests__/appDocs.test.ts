@@ -108,13 +108,23 @@ describe('renderDocPage', () => {
     const html = page('![A](a.webp)\n\n| Bloco |\n| --- |\n| ![B](a.webp) |\n', { dir });
     const v = /src="a\.webp\?v=([0-9a-f]{10})"/.exec(html)?.[1];
     expect(v).toBeDefined();
-    expect(html).toContain(`<img src="a.webp?v=${v}" alt="A" width="400" height="200">`);
-    expect(html).toContain(`<img src="a.webp?v=${v}" alt="B" width="200" height="100">`);
+    expect(html).toContain(`<img src="a.webp?v=${v}" alt="A" width="400" height="200" fetchpriority="high">`);
+    expect(html).toContain(`<img src="a.webp?v=${v}" alt="B" width="200" height="100" loading="lazy" decoding="async">`);
     // A versão só muda quando o conteúdo muda
     expect(page('![A](a.webp)', { dir })).toContain(`a.webp?v=${v}"`);
     writeFileSync(join(dir, 'a.webp'), fakeWebp(401, 200));
     expect(page('![A](a.webp)', { dir })).not.toContain(`a.webp?v=${v}"`);
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('só a primeira imagem do texto carrega na hora; as outras, perto da tela; logos sempre na hora', () => {
+    const html = page('# Oi\n\n![A](a.webp)\n\n![B](b.webp) ![C](c.webp)\n');
+    expect(html).toContain('<img src="a.webp" alt="A" fetchpriority="high">');
+    expect(html).toContain('<img src="b.webp" alt="B" loading="lazy" decoding="async">');
+    expect(html).toContain('<img src="c.webp" alt="C" loading="lazy" decoding="async">');
+    expect(html).not.toMatch(/<img class="(app|clic)-logo"[^>]*loading=/);
+    // O botão de imprimir carrega todas antes de abrir a impressão
+    expect(html).toContain('data-print="Carregando imagens…"');
   });
 
   it('cabeçalho e rodapé: textos no idioma da página, nome, versão e link do app', () => {

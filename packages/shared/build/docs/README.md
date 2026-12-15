@@ -35,6 +35,9 @@ apps/<app>/docs/
   Their size is written into the HTML; images inside tables are shown at half size (screenshots are taken
   zoomed in). Keep images few and light (warning above 300 KB): each one goes through PHP on its first
   visit in production. See [Images](#images).
+- Only the first image of the text loads right away (`fetchpriority="high"`); the others have
+  `loading="lazy"` and load as the reader scrolls. The print button loads all of them before opening
+  the print dialog (up to 15 s); `beforeprint` also requests them for Ctrl+P.
 - Raw HTML in Markdown is disabled: it shows up as text.
 - External links open in a new tab; in print, their address is shown next to the text.
 

@@ -93,7 +93,8 @@ export function renderLayout(d: LayoutData): string {
   }
   // Imprimir: abre a janela de impressão do navegador (que oferece "Salvar como PDF"); o clique fica no page.js
   const print = escapeHtml(t('docs.print'));
-  actions.push(`<button type="button" class="action-btn" data-print title="${print}">${icons.printer}<span class="label">${print}</span></button>`);
+  const preparing = escapeHtml(t('docs.preparing_print'));
+  actions.push(`<button type="button" class="action-btn" data-print="${preparing}" title="${print}">${icons.printer}<span class="label">${print}</span></button>`);
   // Aberto pelo botão "Guia" do app, o page.js troca para "Voltar ao app", que fecha a aba
   const openApp = escapeHtml(t('docs.open_app', { app: app.name }));
   const backToApp = escapeHtml(t('docs.back_to_app', { app: app.name }));

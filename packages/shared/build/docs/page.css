@@ -46,6 +46,7 @@ svg.icon { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: curren
 }
 .action-btn:hover { background: var(--hover); color: #111827; }
 button.action-btn { background: transparent; border: none; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+button.action-btn:disabled { cursor: progress; opacity: 0.6; }
 .print-meta { display: none; }
 .action-btn.primary { border: 1px solid #d1d5db; color: #111827; }
 /* "Abrir o app" (ícone play) vira "Voltar ao app" (seta) quando o guia foi aberto pelo app (page.js) */

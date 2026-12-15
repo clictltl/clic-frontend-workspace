@@ -116,11 +116,12 @@ function versioned(url: string, file: string): { url: string; buf?: Buffer } {
 function createMarkdown(): MarkdownIt {
   const md = new MarkdownIt({ html: false, linkify: true });
 
-  // Títulos ## e ###: id único (para o sumário e os links de seção); imagens: tamanho e ?v= no HTML
+  // Títulos ## e ###: id único (para o sumário e os links de seção); imagens: tamanho, ?v= e carregamento
   md.core.ruler.push('clic_docs', (state) => {
     const env = state.env as { toc: TocEntry[]; dir?: string };
     const used = new Map<string, number>();
     let inTable = false;
+    let images = 0;
     state.tokens.forEach((token, i) => {
       if (token.type === 'table_open') inTable = true;
       if (token.type === 'table_close') inTable = false;
@@ -134,18 +135,29 @@ function createMarkdown(): MarkdownIt {
         token.attrSet('id', id);
         env.toc.push({ level: Number(token.tag[1]), id, text });
       }
-      if (token.type === 'inline' && env.dir) {
+      if (token.type === 'inline') {
         for (const child of token.children ?? []) {
           if (child.type !== 'image') continue;
           const src = child.attrGet('src') ?? '';
-          if (/^([a-z]+:|\/)/i.test(src)) continue;
-          const { url, buf } = versioned(src, join(env.dir, decodeURIComponent(src)));
-          child.attrSet('src', url);
-          const size = buf && imageSize(buf);
-          if (!size) continue;
-          const scale = inTable ? markup.tableImageScale : 1;
-          child.attrSet('width', String(Math.round(size.width * scale)));
-          child.attrSet('height', String(Math.round(size.height * scale)));
+          if (env.dir && !/^([a-z]+:|\/)/i.test(src)) {
+            const { url, buf } = versioned(src, join(env.dir, decodeURIComponent(src)));
+            child.attrSet('src', url);
+            // Tamanho no HTML: o espaço fica reservado antes de a imagem chegar (a página não pula,
+            // e um link com #secao para no lugar certo mesmo com as imagens ainda carregando)
+            const size = buf && imageSize(buf);
+            if (size) {
+              const scale = inTable ? markup.tableImageScale : 1;
+              child.attrSet('width', String(Math.round(size.width * scale)));
+              child.attrSet('height', String(Math.round(size.height * scale)));
+            }
+          }
+          // Em produção cada imagem passa pelo PHP: a primeira (perto do topo) carrega na hora; as outras
+          // só quando chegam perto da tela. A impressão carrega todas antes (page.js).
+          if (images++ === 0) child.attrSet('fetchpriority', 'high');
+          else {
+            child.attrSet('loading', 'lazy');
+            child.attrSet('decoding', 'async');
+          }
         }
       }
     });

@@ -46,7 +46,8 @@ export default {
     section_link: 'Link to this section',
     quick_guide: 'Quick guide',
     full_guide: 'Full guide',
-    print: 'Print or save as PDF'
+    print: 'Print or save as PDF',
+    preparing_print: 'Loading images…'
   },
 
   runtime: {

@@ -25,9 +25,37 @@
     });
   }
 
-  // Imprimir ou salvar PDF: a janela de impressão do navegador
+  // Imprimir ou salvar PDF: a janela de impressão do navegador. As imagens do texto carregam só perto da
+  // tela (loading="lazy"); antes de imprimir, todas são pedidas, e a impressão espera (no máximo 15 s).
+  var loadAllImages = function () {
+    var pending = [];
+    document.querySelectorAll('img[loading="lazy"]').forEach(function (img) {
+      img.loading = 'eager';
+      if (!img.complete) {
+        pending.push(new Promise(function (done) {
+          img.addEventListener('load', done, { once: true });
+          img.addEventListener('error', done, { once: true });
+        }));
+      }
+    });
+    return Promise.all(pending);
+  };
+  // Ctrl+P ou o menu do navegador: pede as imagens (as que chegarem a tempo saem no papel)
+  window.addEventListener('beforeprint', loadAllImages);
   document.querySelectorAll('[data-print]').forEach(function (button) {
-    button.addEventListener('click', function () { window.print(); });
+    var label = button.querySelector('.label');
+    var text = label.textContent;
+    button.addEventListener('click', function () {
+      if (button.disabled) return;
+      button.disabled = true;
+      label.textContent = button.getAttribute('data-print');
+      var timeout = new Promise(function (done) { setTimeout(done, 15000); });
+      Promise.race([loadAllImages(), timeout]).then(function () {
+        button.disabled = false;
+        label.textContent = text;
+        window.print();
+      });
+    });
   });
 
   var details = document.querySelector('.toc details');
