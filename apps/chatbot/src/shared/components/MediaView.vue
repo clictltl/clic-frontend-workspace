@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ImageOff, Music, Video } from '@lucide/vue';
 import type { Media } from '../types/chatbot';
-import { useMediaResolver } from '../media/resolver';
+import { useMediaResolver, useMissingImageKey } from '../media/resolver';
 
 /**
  * Exibe a mídia de um nó. Tipos ainda não suportados pelo editor (vídeo, áudio)
@@ -12,6 +12,7 @@ import { useMediaResolver } from '../media/resolver';
 const props = defineProps<{ media: Media }>();
 const { t } = useI18n();
 const resolve = useMediaResolver();
+const missingImageKey = useMissingImageKey();
 
 const src = computed(() => (props.media.type === 'image' ? resolve(props.media.source) : undefined));
 
@@ -26,7 +27,7 @@ watch(src, () => { failed.value = false; });
     <ImageOff v-if="media.type === 'image'" :size="18" />
     <Video v-else-if="media.type === 'video'" :size="18" />
     <Music v-else :size="18" />
-    <span>{{ media.type === 'image' ? t('chatbot.properties.media_broken') : t('chatbot.properties.media_unsupported') }}</span>
+    <span>{{ media.type === 'image' ? t(missingImageKey) : t('chatbot.properties.media_unsupported') }}</span>
   </div>
 </template>
 

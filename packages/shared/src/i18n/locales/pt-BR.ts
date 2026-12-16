@@ -673,6 +673,20 @@ export default {
       setMathOperation: 'Edição de operação',
       renameVariable: 'Renomeação de variável',
       deleteVariable: 'Exclusão de variável'
+    },
+    replay: {
+      v1_notice: 'Esta sessão foi gravada na versão 1 do Novelo, que usava outro formato. Só a linha do tempo pode ser mostrada.',
+      image_unavailable: 'Imagem não disponível no replay',
+      failed_events: 'Alguns eventos não puderam ser aplicados ({n}). A partir deles, o que aparece pode ser diferente do que o aluno via.',
+      events: {
+        preview_start: 'Começou um teste',
+        preview_start_from: 'Começou um teste a partir de um bloco',
+        preview_text: 'Respondeu no teste',
+        preview_choice: 'Escolheu uma opção no teste',
+        preview_link_open: 'Abriu outro chatbot no teste',
+        preview_link_back: 'Voltou do outro chatbot',
+        preview_stop: 'Encerrou o teste'
+      }
     }
   },
 

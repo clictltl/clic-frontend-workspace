@@ -673,6 +673,20 @@ export default {
       setMathOperation: 'Operation edit',
       renameVariable: 'Variable rename',
       deleteVariable: 'Variable deletion'
+    },
+    replay: {
+      v1_notice: 'This session was recorded with Novelo version 1, which used another format. Only the timeline can be shown.',
+      image_unavailable: 'Image not available in the replay',
+      failed_events: 'Some events could not be applied ({n}). From them on, what you see may differ from what the student saw.',
+      events: {
+        preview_start: 'Started a test',
+        preview_start_from: 'Started a test from a block',
+        preview_text: 'Answered in the test',
+        preview_choice: 'Picked an option in the test',
+        preview_link_open: 'Opened another chatbot in the test',
+        preview_link_back: 'Came back from the other chatbot',
+        preview_stop: 'Ended the test'
+      }
     }
   },
 

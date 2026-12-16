@@ -17,3 +17,17 @@ export function provideMediaResolver(resolver: MediaResolver) {
 export function useMediaResolver(): MediaResolver {
   return inject(MEDIA_RESOLVER, source => (source.kind === 'url' ? source.url : undefined));
 }
+
+const MISSING_IMAGE_KEY: InjectionKey<string> = Symbol('missingImageKey');
+
+/**
+ * Aviso (chave de i18n) no lugar de uma imagem que não carrega. No replay, a falta da imagem não quer
+ * dizer que o aluno a viu quebrada: a enviada e ainda não salva só existia no navegador dele.
+ */
+export function provideMissingImageKey(key: string) {
+  provide(MISSING_IMAGE_KEY, key);
+}
+
+export function useMissingImageKey(): string {
+  return inject(MISSING_IMAGE_KEY, 'chatbot.properties.media_broken');
+}
