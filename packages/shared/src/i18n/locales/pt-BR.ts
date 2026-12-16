@@ -241,6 +241,42 @@ export default {
     preview_denied: 'Acesso negado ou falha ao carregar projeto.',
   },
   
+  replay: {
+    title: 'Replay de sessões',
+    limit_reached: 'Muitos resultados: só as sessões mais recentes estão sendo exibidas.',
+    sessions: {
+      start_date: 'Data inicial (UTC)',
+      end_date: 'Data final (UTC)',
+      utc_hint: 'As datas da busca estão em UTC (3 horas à frente do horário de Brasília). Os horários da tabela aparecem no fuso do seu computador.',
+      search: 'Buscar sessões',
+      searching: 'Buscando...',
+      student: 'Aluno',
+      login: 'Usuário',
+      started: 'Início',
+      duration: 'Duração',
+      events: 'Eventos',
+      watch: 'Assistir',
+      opening: 'Abrindo...',
+      empty: 'Nenhuma sessão encontrada.',
+      under_a_minute: 'menos de 1 min',
+      minutes: '{n} min'
+    },
+    player: {
+      back: 'Voltar',
+      play: 'Reproduzir',
+      pause: 'Pausar',
+      restart: 'Recomeçar',
+      time: 'Tempo da sessão',
+      speed: 'Velocidade',
+      speed_option: '{n}x'
+    },
+    feed: {
+      title: 'Linha do tempo',
+      count: '{n} eventos',
+      empty: 'Nenhum evento nesta sessão.'
+    }
+  },
+
   chatbot: {
     editor: {
       new_block: 'Novo bloco',
@@ -1001,7 +1037,13 @@ export default {
       }
     },
     replay: {
-      limit_reached: 'Muitos resultados: só as sessões mais recentes estão sendo exibidas.'
+      block: 'Bloco: {type}',
+      field_change: "Campo '{name}': {from} → {to}",
+      connected: 'Ligado ao bloco: {id}',
+      moved: 'Movido para: {position}',
+      deleted: 'Blocos: {ids}',
+      engine_speed: 'Velocidade: {speed}x',
+      structural: 'Carregamento estrutural'
     },
     history: {
       updateConfig: 'Alteração na grade',

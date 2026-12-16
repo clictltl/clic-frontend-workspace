@@ -60,6 +60,15 @@ export * from './analytics/matomo';
 export { telemetryService } from './analytics/telemetry';
 export * from './analytics/telemetryApi';
 
+// replay
+export { useReplayEngine, formatReplayTime, parseTelemetryTimestamp } from './replay/useReplayEngine';
+export type { ReplayEngine } from './replay/useReplayEngine';
+export { isPatchMutation, applyPatchMutation } from './replay/patches';
+export type { ReplayEventView } from './replay/types';
+export { default as ReplaySessionList } from './replay/ReplaySessionList.vue';
+export { default as ReplayPlayerBar } from './replay/ReplayPlayerBar.vue';
+export { default as ReplayEventFeed } from './replay/ReplayEventFeed.vue';
+
 // i18n
 export { i18n, setLocale, availableLocales, ENABLE_LANGUAGE_SWITCHER } from './i18n';
 export type { SupportedLocales } from './i18n';

@@ -1,6 +1,22 @@
 import { ref, shallowRef } from 'vue';
-import type { TelemetryEvent } from '@clic/shared';
+import type { TelemetryEvent } from '../types/telemetry';
 
+/**
+ * Instante de um evento ou sessão vindo do servidor. A coluna é DATETIME(3) sem fuso, gravada
+ * em UTC ("2026-10-15 22:06:52.168"): sem o "T" o Safari não lê a data, e sem o "Z" ela seria
+ * lida como hora local. Datas que já trazem fuso (ISO do próprio front) ficam como estão.
+ */
+export function parseTelemetryTimestamp(value: string): number {
+  const hasZone = /(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(value);
+  return new Date(hasZone ? value : value.replace(' ', 'T') + 'Z').getTime();
+}
+
+/**
+ * Relógio do session replay, comum a todos os apps: reaplica a linha do tempo de uma sessão
+ * a partir do Frame Zero (`project_loaded`). Cada app decide o que fazer com cada evento
+ * (`onFrameZero` e `onEvent`). Voltar no tempo recomeça do Frame Zero e reaplica tudo
+ * até o ponto pedido, com `isSeeking` ligado (sem animações).
+ */
 export function useReplayEngine() {
   const timeline = shallowRef<TelemetryEvent[]>([]);
   const isPlaying = ref(false);
@@ -31,13 +47,13 @@ export function useReplayEngine() {
     if (!firstEvent || !lastEvent) return;
 
     // Converte os timestamps em milissegundos absolutos para calcularmos o tempo relativo
-    const startTime = new Date(firstEvent.client_timestamp).getTime();
-    const endTime = new Date(lastEvent.client_timestamp).getTime();
+    const startTime = parseTelemetryTimestamp(firstEvent.client_timestamp);
+    const endTime = parseTelemetryTimestamp(lastEvent.client_timestamp);
     duration.value = Math.max(endTime - startTime, 1000); // Mínimo de 1 segundo
 
     // Injeta o tempo relativo (T=0) em cada evento para facilitar a leitura no Loop
     events.forEach(ev => {
-      ev._relativeTime = new Date(ev.client_timestamp).getTime() - startTime;
+      ev._relativeTime = parseTelemetryTimestamp(ev.client_timestamp) - startTime;
     });
 
     reset();
@@ -137,4 +153,14 @@ export function useReplayEngine() {
     onEvent,
     onFrameZero
   };
+}
+
+export type ReplayEngine = ReturnType<typeof useReplayEngine>;
+
+/** Tempo relativo da sessão no formato mm:ss. */
+export function formatReplayTime(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+  const seconds = (totalSeconds % 60).toString().padStart(2, '0');
+  return `${minutes}:${seconds}`;
 }

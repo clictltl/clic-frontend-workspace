@@ -241,6 +241,42 @@ export default {
     preview_denied: 'Access denied or failed to load project.',
   },
   
+  replay: {
+    title: 'Session replay',
+    limit_reached: 'Too many results: only the most recent sessions are shown.',
+    sessions: {
+      start_date: 'Start date (UTC)',
+      end_date: 'End date (UTC)',
+      utc_hint: 'Search dates are in UTC. Times in the table are shown in your computer\'s time zone.',
+      search: 'Search sessions',
+      searching: 'Searching...',
+      student: 'Student',
+      login: 'Username',
+      started: 'Start',
+      duration: 'Duration',
+      events: 'Events',
+      watch: 'Watch',
+      opening: 'Opening...',
+      empty: 'No sessions found.',
+      under_a_minute: 'under 1 min',
+      minutes: '{n} min'
+    },
+    player: {
+      back: 'Back',
+      play: 'Play',
+      pause: 'Pause',
+      restart: 'Restart',
+      time: 'Session time',
+      speed: 'Speed',
+      speed_option: '{n}x'
+    },
+    feed: {
+      title: 'Timeline',
+      count: '{n} events',
+      empty: 'No events in this session.'
+    }
+  },
+
   chatbot: {
     editor: {
       new_block: 'New block',
@@ -1001,7 +1037,13 @@ export default {
       }
     },
     replay: {
-      limit_reached: 'Too many results: only the most recent sessions are shown.'
+      block: 'Block: {type}',
+      field_change: "Field '{name}': {from} → {to}",
+      connected: 'Connected to block: {id}',
+      moved: 'Moved to: {position}',
+      deleted: 'Blocks: {ids}',
+      engine_speed: 'Speed: {speed}x',
+      structural: 'Structural load'
     },
     history: {
       updateConfig: 'Grid change',
