@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { computed, defineAsyncComponent, nextTick, provide, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { Plus } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -25,7 +25,13 @@ import { useToast } from '@clic/shared';
 import NodeContextMenu from './NodeContextMenu.vue';
 import CanvasToolbar from './CanvasToolbar.vue';
 import ZoomControls from './ZoomControls.vue';
+import { CANVAS_READONLY } from '../../utils/canvasReadonly';
 import { FIT_VIEW_OPTIONS, OPEN_MIN_ZOOM, OPEN_SUBSET_MAX_ZOOM, boundsOf, nodesToFrameOnOpen, smallFlowViewport } from '../../utils/viewport';
+
+/** `readonly`: replay da sessão (só olhar; ver utils/canvasReadonly.ts). */
+const props = withDefaults(defineProps<{ readonly?: boolean }>(), { readonly: false });
+const isReadonly = computed(() => props.readonly);
+provide(CANVAS_READONLY, isReadonly);
 
 const projectStore = useProjectStore();
 
@@ -136,6 +142,7 @@ onBeforeUnmount(() => {
 
 // --- INTERCEPTADOR DE TECLADO ---
 function onKeyDown(e: KeyboardEvent) {
+  if (props.readonly) return;
   if (e.key === 'Escape') { hidePlus(); clearHighlight(); }
   const target = e.target as HTMLElement;
   const isTyping = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
@@ -234,6 +241,7 @@ const edgeMenu = ref({ show: false, x: 0, y: 0, edgeId: '' });
 
 function onPaneContextMenu(event: MouseEvent) {
   event.preventDefault();
+  if (props.readonly) return;
   if (justLongPressed()) return;
   menu.value = {
     show: true,
@@ -273,7 +281,7 @@ function pasteAt(position: XYPosition) {
 function onNodeContextMenu(event: NodeMouseEvent) {
   const mouse = event.event as MouseEvent;
   mouse.preventDefault();
-  if (justLongPressed()) return; // O Android também dispara o contextmenu ao segurar o dedo
+  if (props.readonly || justLongPressed()) return; // O Android também dispara o contextmenu ao segurar o dedo
   openNodeMenu(event.node.id, mouse.clientX, mouse.clientY);
 }
 
@@ -310,7 +318,7 @@ function cancelLongPress() {
 function onTouchPointerDown(event: PointerEvent) {
   cancelLongPress();
   suppressNextClick = false; // Toque novo: o clique dele vale normalmente
-  if (event.pointerType !== 'touch' || !event.isPrimary) return;
+  if (props.readonly || event.pointerType !== 'touch' || !event.isPrimary) return;
   const target = event.target as HTMLElement;
   // Campos de texto, editor e bolinhas de conexão mantêm o comportamento próprio
   if (target.closest('input, textarea, select, [contenteditable="true"], .vue-flow__handle, .context-menu, .canvas-toolbar, .zoom-controls')) return;
@@ -463,6 +471,7 @@ function onConnectEnd(event?: MouseEvent | TouchEvent) {
 }
 
 function onNodeClick(event: NodeMouseEvent) {
+  if (props.readonly) return;
   if ((event.event.target as HTMLElement).closest('.vue-flow__handle')) return;
   closeMenu();
 
@@ -502,6 +511,7 @@ function onWindowPointerDown(e: PointerEvent) {
 }
 
 function onEdgeClick(event: any) {
+  if (props.readonly) return;
   closeMenu();
   projectStore.selectEdge(event.edge.id);
   edgeMenu.value = {
@@ -533,6 +543,9 @@ function onPaneClick(event: MouseEvent) {
       :max-zoom="MAX_ZOOM"
       :delete-key-code="null"
       :connect-on-click="true"
+      :nodes-draggable="!readonly"
+      :nodes-connectable="!readonly"
+      :elements-selectable="!readonly"
       :is-valid-connection="isValidConnection"
       @node-drag-start="onNodeDragStart"
       @node-drag-stop="onNodeDragStop"
@@ -584,7 +597,7 @@ function onPaneClick(event: MouseEvent) {
       @close="closeMenu"
     />
 
-    <CanvasToolbar @add="openAddFromToolbar" />
+    <CanvasToolbar v-if="!readonly" @add="openAddFromToolbar" />
     <ZoomControls />
 
     <!-- "+" onde a conexão terminou no vazio: cria um bloco já ligado -->

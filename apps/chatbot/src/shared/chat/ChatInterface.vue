@@ -16,6 +16,8 @@ import ChoiceMediaView from '../components/ChoiceMediaView.vue';
 const props = defineProps<{
   session: ChatSession;
   appearance: Appearance; // Tema, fonte e textos (o painel Testar acompanha as mudanças ao vivo)
+  /** Replay: a conversa só é mostrada (botões e campo desativados, sem foco automático). A lista continua rolando. */
+  readonly?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -47,6 +49,7 @@ watch(
 // destacado parece já escolhido. Tab ou setas mostram o anel; Enter responde direto.
 const quietFocus = ref(false);
 function focusInChat(target: HTMLElement | null | undefined, quiet = false) {
+  if (props.readonly) return;
   const active = document.activeElement;
   const focusIsFree = !active || active === document.body || !!rootRef.value?.contains(active);
   if (target && focusIsFree) {
@@ -100,7 +103,7 @@ function start() {
       <Bot v-else :size="48" class="start-icon" />
       <h2>{{ appearance.welcomeTitle.trim() || t('chatbot.runtime.player.title') }}</h2>
       <p>{{ t('chatbot.runtime.player.desc') }}</p>
-      <button class="btn-start" @click="start">
+      <button :disabled="readonly" class="btn-start" @click="start">
         <Play :size="16" fill="currentColor" />
         {{ t('chatbot.runtime.player.btn_start') }}
       </button>
@@ -151,16 +154,16 @@ function start() {
         <!-- Opções: múltipla escolha, ou o menu de "Abrir outro chatbot" (links + "Continuar") -->
         <div v-if="session.choices.value.length > 0" ref="choicesRef" class="choices-container">
           <template v-for="choice in session.choices.value" :key="choice.id">
-            <button v-if="choice.id === HANDLE_OUT" class="choice-button choice-continue" @click="session.choose(choice.id)">
+            <button v-if="choice.id === HANDLE_OUT" :disabled="readonly" class="choice-button choice-continue" @click="session.choose(choice.id)">
               <span>{{ t('chatbot.runtime.chat.continue') }}</span>
               <ArrowRight :size="18" class="choice-trailing" aria-hidden="true" />
             </button>
-            <button v-else-if="choice.token !== undefined" class="choice-button" @click="session.openLink(choice.id)">
+            <button v-else-if="choice.token !== undefined" :disabled="readonly" class="choice-button" @click="session.openLink(choice.id)">
               <ChoiceMediaView v-if="choice.media" :media="choice.media" :size="28" />
               <span v-if="choice.label">{{ choice.label }}</span>
               <MessagesSquare :size="18" class="choice-trailing" aria-hidden="true" />
             </button>
-            <button v-else class="choice-button" @click="session.choose(choice.id)">
+            <button v-else :disabled="readonly" class="choice-button" @click="session.choose(choice.id)">
               <ChoiceMediaView v-if="choice.media" :media="choice.media" :size="28" />
               <span v-if="choice.label">{{ choice.label }}</span>
             </button>
@@ -175,20 +178,21 @@ function start() {
       <div v-if="session.isWaitingText.value" class="input-area">
         <input
           ref="inputRef"
+          :disabled="readonly"
           v-model="userInput"
           :aria-label="t('chatbot.runtime.chat.placeholder')"
           type="text"
           :placeholder="t('chatbot.runtime.chat.placeholder')"
           @keyup.enter="send"
         />
-        <button class="btn-send" @click="send">
+        <button :disabled="readonly" class="btn-send" @click="send">
           <Send :size="16" /> <span class="hide-mobile">{{ t('chatbot.runtime.chat.send') }}</span>
         </button>
       </div>
 
       <!-- Fim: recomeçar -->
       <div v-if="session.isEnded.value" class="restart-area">
-        <button ref="restartRef" class="btn-restart" @click="start">
+        <button :disabled="readonly" ref="restartRef" class="btn-restart" @click="start">
           <RefreshCw :size="16" /> {{ t('chatbot.runtime.chat.restart') }}
         </button>
       </div>
@@ -297,4 +301,7 @@ function start() {
   .hide-mobile { display: none; }
   .input-area input { font-size: max(16px, var(--chat-font-size)); /* evita zoom no iOS */ }
 }
+/* Replay (readonly): a conversa é só mostrada; os botões ficam com a mesma cara, sem reagir */
+.chat-interface button:disabled { cursor: default; pointer-events: none; }
+.chat-interface input:disabled { cursor: default; }
 </style>

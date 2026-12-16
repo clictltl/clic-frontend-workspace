@@ -15,6 +15,7 @@ import NodeContentEditor from '../../common/NodeContentEditor.vue';
 import ChoiceMediaView from '../../../../shared/components/ChoiceMediaView.vue';
 import MediaView from '../../../../shared/components/MediaView.vue';
 import { testActiveNodeId } from '../../../utils/testRun';
+import { useCanvasReadonly } from '../../../utils/canvasReadonly';
 
 // O Vue Flow só informa o ID: todo o resto é lido do store (fonte da verdade)
 const props = defineProps<{ id: string }>();
@@ -25,6 +26,8 @@ const projectStore = useProjectStore();
 const node = computed(() => projectStore.project.nodes[props.id]);
 const config = computed(() => (node.value ? NODE_CONFIG[node.value.type] : null));
 const isSelected = computed(() => projectStore.selectedNodeId === props.id);
+// Replay: o bloco só é mostrado (sem botões, edição inline nem campos editáveis)
+const readonly = useCanvasReadonly();
 
 // --- EDIÇÃO INLINE DO TEXTO ---
 const isEditingInline = ref(false);
@@ -38,7 +41,7 @@ const { connectionClickStartHandle } = useVueFlow();
 
 function enableInlineEdit() {
   // Com uma conexão pendente, o clique no bloco é "ligar aqui" (tratado no canvas), não editar
-  if (connectionClickStartHandle.value) return;
+  if (readonly.value || connectionClickStartHandle.value) return;
   if (!isSelected.value) projectStore.selectNode(props.id);
   isEditingInline.value = true;
 }
@@ -68,7 +71,7 @@ function randomText(options: string[]) {
   <div
     v-if="node && config"
     class="custom-node"
-    :class="{ 'is-selected': isSelected, 'is-running': testActiveNodeId === id, 'is-connect-target': connectTargetNodeId === id, 'is-highlighted': highlightedNodeIds.includes(id) }"
+    :class="{ 'is-readonly': readonly, 'is-selected': isSelected, 'is-running': testActiveNodeId === id, 'is-connect-target': connectTargetNodeId === id, 'is-highlighted': highlightedNodeIds.includes(id) }"
     :style="{ borderColor: isSelected ? config.color : '#e5e7eb' }"
   >
     <Handle v-if="node.type !== 'start'" type="target" id="in" :position="Position.Left" class="node-handle in-handle" />
@@ -78,7 +81,7 @@ function randomText(options: string[]) {
         <component :is="config.icon" :size="16" />
         <span class="node-title">{{ t(config.titleKey) }}</span>
       </div>
-      <div v-if="node.type !== 'start'" class="header-actions">
+      <div v-if="node.type !== 'start' && !readonly" class="header-actions">
         <button
           class="btn-delete-node"
           @click.stop="projectStore.duplicateNode(id)"
@@ -111,9 +114,10 @@ function randomText(options: string[]) {
         <NodeContentEditor v-if="isEditingInline" :node-id="id" @blur="isEditingInline = false" />
         <div
           v-else
-          class="read-only-text editable-text"
+          class="read-only-text"
+          :class="{ 'editable-text': !readonly }"
           @click="enableInlineEdit"
-          :title="t('chatbot.editor.click_to_edit')"
+          :title="readonly ? undefined : t('chatbot.editor.click_to_edit')"
         >
           <RichTextView :content="node.data.content" />
         </div>
@@ -126,6 +130,7 @@ function randomText(options: string[]) {
             type="number"
             class="delay-input"
             :model-value="node.data.delay"
+            :readonly="readonly"
             @commit="value => projectStore.setMessageDelay(id, Number(value))"
           />
           <span>{{ t('chatbot.editor.delay_unit_short') }}</span>
@@ -140,6 +145,7 @@ function randomText(options: string[]) {
             <DraftInput
               class="choice-bubble-input"
               :model-value="choice.label"
+              :readonly="readonly"
               :placeholder="choice.media ? '' : t('chatbot.properties.new_choice')"
               @commit="label => projectStore.renameChoice(id, choice.id, label)"
             />
@@ -156,6 +162,7 @@ function randomText(options: string[]) {
             <DraftInput
               class="choice-bubble-input"
               :model-value="choice.label"
+              :readonly="readonly"
               :placeholder="choice.media ? '' : t('chatbot.properties.new_choice')"
               @commit="label => projectStore.renameChoice(id, choice.id, label)"
             />
@@ -294,6 +301,7 @@ function randomText(options: string[]) {
 }
 .btn-delete-node:hover { background: rgba(255,255,255,0.5); }
 .node-body { padding: 12px; font-size: 15px; color: #4b5563; min-height: 40px; cursor: text; }
+.custom-node.is-readonly .node-body { cursor: default; }
 
 .start-message { font-size: 13px; color: #6b7280; font-style: italic; text-align: center; padding: 8px 0; }
 .read-only-text { display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; }

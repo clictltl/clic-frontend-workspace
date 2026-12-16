@@ -23,6 +23,7 @@ import { ProjectLoadError, createChoice, createCondition, createNode, createProj
 import { checkVariableName, coerceVariableValue } from '../domain/variables';
 import { withoutUnusedAssets } from '../domain/usages';
 import { cloneNode } from '../domain/clone';
+import { HISTORY_LABELS } from './historyLabels';
 
 const now = () => new Date().toISOString();
 
@@ -46,41 +47,7 @@ export const useProjectStore = defineStore('chatbot-project', {
     telemetry: { appSlug: 'chatbot', sessionActions: ['createNew', 'loadProject'] },
     ignoreActions: ['markAsSaved', 'getProjectData', 'selectNode', 'selectEdge', 'clearSelection'],
     clearHistoryActions: ['createNew', 'loadProject'],
-    actionLabels: {
-      renameProject: 'chatbot.history.renameProject',
-      setAppearance: 'chatbot.history.setAppearance',
-      addNode: 'chatbot.history.addNode',
-      addConnectedNode: 'chatbot.history.addConnectedNode',
-      duplicateNode: 'chatbot.history.duplicateNode',
-      pasteNode: 'chatbot.history.pasteNode',
-      moveNodes: 'chatbot.history.moveNodes',
-      deleteNode: 'chatbot.history.deleteNode',
-      setNodeContent: 'chatbot.history.setNodeContent',
-      setNodeMedia: 'chatbot.history.setNodeMedia',
-      setMediaPosition: 'chatbot.history.setMediaPosition',
-      setMessageDelay: 'chatbot.history.setMessageDelay',
-      connect: 'chatbot.history.connect',
-      disconnect: 'chatbot.history.disconnect',
-      setEdgeColor: 'chatbot.history.setEdgeColor',
-      addChoice: 'chatbot.history.addChoice',
-      renameChoice: 'chatbot.history.renameChoice',
-      setChoiceMedia: 'chatbot.history.setChoiceMedia',
-      removeChoice: 'chatbot.history.removeChoice',
-      setChoiceLink: 'chatbot.history.setChoiceLink',
-      addRule: 'chatbot.history.addRule',
-      removeRule: 'chatbot.history.removeRule',
-      setRuleMatch: 'chatbot.history.setRuleMatch',
-      addCondition: 'chatbot.history.addCondition',
-      updateCondition: 'chatbot.history.updateCondition',
-      removeCondition: 'chatbot.history.removeCondition',
-      setAnswerVariable: 'chatbot.history.setAnswerVariable',
-      setAssignment: 'chatbot.history.setAssignment',
-      setMathOperation: 'chatbot.history.setMathOperation',
-      addVariable: 'chatbot.history.addVariable',
-      renameVariable: 'chatbot.history.renameVariable',
-      setVariableDefault: 'chatbot.history.setVariableDefault',
-      deleteVariable: 'chatbot.history.deleteVariable'
-    }
+    actionLabels: HISTORY_LABELS
   },
 
   state: () => {
